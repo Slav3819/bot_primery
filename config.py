@@ -1,6 +1,14 @@
 from dotenv import load_dotenv
 import os
 
+max_number = 20
+cont_test = 10
+question = []
+answer = []
+level = '1'
+znak = []
+number_one = 0
+number_two = 0
 
 # Загрузка переменных окружения
 load_dotenv()

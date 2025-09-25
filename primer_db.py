@@ -4,36 +4,46 @@ import random
 import db_connector
 import config
 
-
 bot_token = config.BOT_TOKEN
 
 bot = telebot.TeleBot(bot_token, parse_mode=None)
 
-max_number = 20
-cont_test = 10
-question = []
-answer = []
+max_number = config.max_number
+cont_test = config.cont_test
+question = config.question
+answer = config.answer
 
 
-def generate_random_test():
-    number1 = random.randint(1, max_number)
-    number2 = random.randint(1, max_number)
-    znak = ['-', '+', '*', '/'][random.randint(0, 3)]
+def generate_random_test(level):
+    znak = ''
+    if level == '1':
+        config.number_one = random.randint(1, 10)
+        config.number_two = random.randint(1, 10)
+        znak = ['-', '+',][random.randint(0, 1)]
+    elif level == '2':
+        config.number_one = random.randint(1, 20)
+        config.number_two = random.randint(1, 20)
+        znak = ['-', '+', '*'][random.randint(0, 2)]
+    elif level == '3':
+        config.number_one = random.randint(1, 100)
+        config.number_two = random.randint(1, 100)
+        znak = ['-', '+', '*', '/'][random.randint(0, 3)]
+
     if znak == '/':
-        while (number1 % number2) != 0:
-            number1 = random.randint(1, 100)
-            number2 = random.randint(1, 10)
-    elif znak == '-': 
-        while number1 <= number2:
-            number1 = random.randint(1, max_number)
-            number2 = random.randint(1, max_number)
+        while (config.number_one % config.number_two) != 0:
+            config.number_one = random.randint(1, 100)
+            config.number_two = random.randint(1, 10)
+    elif znak == '-':
+        while config.number_one <= config.number_two:
+            config.number_one = random.randint(1, max_number)
+            config.number_two = random.randint(1, max_number)
 
     elif znak == '*':
-        while number1 >= 10 or number2 >= 10:
-            number1 = random.randint(1, 10)
-            number2 = random.randint(1, 10)
+        while config.number_one >= 10 or config.number_two >= 10:
+            config.number_one = random.randint(1, 10)
+            config.number_two = random.randint(1, 10)
 
-    question = f'{number1} {znak} {number2}'
+    question = f'{config.number_one} {znak} {config.number_two }'
     return question, eval(question)
 
 def statistics(message):
@@ -94,19 +104,35 @@ def handle_text(message):
         bot.register_next_step_handler(sent, feedback)
 
     elif message.text == 'Выбрать уровень сложности':
-        sent = bot.send_message(message.from_user.id, f'Смена уровня сложности находится в разработке нужно чуть-чуть подождать', reply_markup=types.ReplyKeyboardRemove())
-        bot.register_next_step_handler(sent, handle_text_two)
-        help(message)
+        markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=3)
+        button1 = types.KeyboardButton('1')
+        button2 = types.KeyboardButton('2')
+        button3 = types.KeyboardButton('3')
+        markup.add(button1, button2, button3)
+        sent = bot.send_message(message.from_user.id, 'Выбери пункт, нажми кнопку', reply_markup=markup)
+        bot.register_next_step_handler(sent, handle_level)
 
     else:
         # Действия при получении другого сообщения
         bot.send_message(message.from_user.id, 'Нужно выбрать кнопкой!!!')
         run(message)
 
+# Выбор уровня
+def handle_level(message):
+    config.level = message.text
+    if message.text == '1':
+        config.level = message.text
+    elif message.text == '2':
+        config.level = message.text
+    elif message.text == '3':
+        config.level = message.text
+    bot.send_message(message.from_user.id, f'Вы выбрали уровень {message.text}')
+    run(message)
+
 def handle_text_two(message):
     if message.text == 'Обнулить статистику':
         db_connector.delete_statistic(message)
-        bot.send_message(message.from_user.id,f'Вы обнулиди статистику')
+        bot.send_message(message.from_user.id,f'Вы обнулили статистику')
         run(message)
 
     elif message.text == 'Показать статистику':
@@ -123,7 +149,7 @@ def run_up(message):
     right_answers = 0
     counter = 0
     login = str(message.from_user.id)
-    question, answer = generate_random_test()
+    question, answer = generate_random_test(config.level)
     sent = bot.send_message(message.from_user.id, f'Реши пример: {question}', reply_markup=types.ReplyKeyboardRemove())
     bot.register_next_step_handler(sent, start_test, question, answer, right_answers, counter, login)
 
@@ -145,7 +171,7 @@ def start_test(message, question, answer, right_answers, counter, login):
             bot.send_message(message.from_user.id, f'Вы ввели ерунду и потеряли шанс получить баллы привильный ответ {answer}')
 
         if cont_test > counter:
-            question, answer = generate_random_test()
+            question, answer = generate_random_test(config.level)
             sent = bot.send_message(message.from_user.id, f'Реши пример: {question}')
             bot.register_next_step_handler(sent, start_test, question, answer, right_answers, counter, login)
 
@@ -173,7 +199,6 @@ def help(message):
     bot.send_message(message.from_user.id, f'USDT сеть BSC BEP20')
     bot.send_message(message.from_user.id, f'0xfe5a22f77e1193f54fafab58f90ca31eb4ba26d5')
     bot.send_message(message.from_user.id, f'Другие варианты поддержки через "Обратную связь"')
-
     run(message)
 
 def feedback(message):
